@@ -5,6 +5,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Database: Host=database;Port=5432;Database=codereviewer;Username=codereviewer;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      Analyzer__BaseUrl: http://analyzer:8000/
+      Analyzer__SharedToken: ${ANALYZER_SHARED_TOKEN:?Set ANALYZER_SHARED_TOKEN in .env}
     ports:
       - "8080:8080"
     depends_on:
@@ -59,6 +61,8 @@ services:
   analyzer:
     build:
       context: ./src/analyzer
+    environment:
+      ANALYZER_SHARED_TOKEN: ${ANALYZER_SHARED_TOKEN:?Set ANALYZER_SHARED_TOKEN in .env}
     expose:
       - "8000"
     read_only: true
