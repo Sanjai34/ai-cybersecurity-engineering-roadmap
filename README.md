@@ -31,6 +31,10 @@ Implemented so far: ASP.NET Core API scaffold, Python analyzer, bounded ZIP inta
 - [API source](src/backend/CodeReviewer.Api/)
 - [Analyzer source and tests](src/analyzer/)
 
+## Phase 6 — Security dashboard
+
+A browser-based dashboard for project management, ZIP scanning, scan history, severity summaries, findings, and optional AI explanations. See [dashboard setup](src/dashboard/README.md). With database migrations applied and the Compose environment configured, start the stack using `docker compose up --build -d` and open `http://localhost:3000`.
+
 ## Flagship project
 
 **AI Security Code Reviewer:** a platform combining deterministic static analysis with evidence-grounded AI explanations. Static analysis identifies candidate issues; AI explains findings and suggests remediation. AI output is not proof, and patches are never applied automatically.
