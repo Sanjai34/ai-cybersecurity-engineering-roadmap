@@ -24,12 +24,13 @@ docker compose up
 Health check:
 - API: http://localhost:8080/health/live
 
-Submit a test archive:
+For local analyzer testing, use the loopback-only debug override:
 ```powershell
-curl.exe -X POST http://localhost:8000/api/v1/scans -F "file=@sample.zip"
+docker compose -f compose.yaml -f compose.debug.yaml up --build
+curl.exe -X POST http://127.0.0.1:8001/api/v1/scans -F "file=@sample.zip"
 ```
 
-The analyzer is intentionally not published to the host in Compose. For a local test, use a temporary port mapping on the analyzer service or invoke it from an internal test client. Do not publish it on a public interface.
+The debug override binds only to 127.0.0.1. Do not use it in a public deployment.
 
 Stop:
 ```powershell
