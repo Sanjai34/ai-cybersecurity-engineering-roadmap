@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: ./src/backend/CodeReviewer.Api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+    ports:
+      - "8080:8080"
+    depends_on:
+      analyzer:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+  analyzer:
+    build:
+      context: ./src/analyzer
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+# PostgreSQL is introduced with migrations and secret-backed credentials in Phase 2.
