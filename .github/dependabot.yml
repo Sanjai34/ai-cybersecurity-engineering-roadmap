@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /src/analyzer
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directory: /src/backend/CodeReviewer.Api
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /src/analyzer
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /src/backend/CodeReviewer.Api
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
