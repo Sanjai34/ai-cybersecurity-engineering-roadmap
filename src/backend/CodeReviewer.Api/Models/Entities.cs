@@ -12,4 +12,33 @@ public sealed class Project
     public required string OwnerId { get; set; }
     public required string Name { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public ICollection<Scan> Scans { get; set; } = new List<Scan>();
+}
+
+public sealed class Scan
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public required string Status { get; set; }
+    public required string Engine { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public int FindingCount { get; set; }
+    public string? FailureCode { get; set; }
+    public Project? Project { get; set; }
+    public ICollection<Finding> Findings { get; set; } = new List<Finding>();
+}
+
+public sealed class Finding
+{
+    public Guid Id { get; set; }
+    public Guid ScanId { get; set; }
+    public required string RuleId { get; set; }
+    public required string FilePath { get; set; }
+    public int StartLine { get; set; }
+    public int EndLine { get; set; }
+    public required string Severity { get; set; }
+    public required string Message { get; set; }
+    public required string Source { get; set; }
+    public Scan? Scan { get; set; }
 }
