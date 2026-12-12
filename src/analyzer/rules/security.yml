@@ -1,0 +1,30 @@
+rules:
+  - id: python-dangerous-eval
+    languages: [python]
+    message: Avoid eval on data that may be influenced by an external source.
+    severity: ERROR
+    patterns:
+      - pattern: eval(...)
+    metadata:
+      category: security
+      cwe: "CWE-95"
+
+  - id: python-subprocess-shell-true
+    languages: [python]
+    message: Avoid shell=True with subprocess; pass an argument list instead.
+    severity: WARNING
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+    metadata:
+      category: security
+      cwe: "CWE-78"
+
+  - id: javascript-eval
+    languages: [javascript, typescript]
+    message: Avoid eval because it can execute attacker-controlled code.
+    severity: ERROR
+    patterns:
+      - pattern: eval(...)
+    metadata:
+      category: security
+      cwe: "CWE-95"
