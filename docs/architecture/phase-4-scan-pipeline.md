@@ -20,7 +20,7 @@ Run commands from `src/backend/CodeReviewer.Api`. Start PostgreSQL first with th
 If the Phase 3 initial migration does not exist yet, create it before the new migration:
 
 ```powershell
-dotnet tool install --global dotnet-ef --version 10.0.0
+dotnet tool install --global dotnet-ef --version 10.0.16
 $env:ConnectionStrings__Database = "Host=localhost;Port=5433;Database=codereviewer;Username=codereviewer;Password=YOUR_LOCAL_PASSWORD"
 dotnet ef migrations add InitialIdentityAndProjects
 dotnet ef migrations add AddScansAndFindings
