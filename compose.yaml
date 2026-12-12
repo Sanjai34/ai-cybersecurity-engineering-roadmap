@@ -84,6 +84,29 @@ services:
     networks:
       - internal
 
+  dashboard:
+    build:
+      context: ./src/dashboard
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=16m,noexec,nosuid,nodev
+      - /var/run:size=8m,noexec,nosuid,nodev
+      - /tmp:size=8m,noexec,nosuid,nodev
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    networks:
+      - internal
+
 volumes:
   postgres_data:
 
