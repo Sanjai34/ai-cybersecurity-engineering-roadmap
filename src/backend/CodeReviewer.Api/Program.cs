@@ -1,4 +1,6 @@
+using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Text.Json;
 using CodeReviewer.Api.Data;
 using CodeReviewer.Api.Models;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -6,10 +8,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+const int maxUploadBytes = 10 * 1024 * 1024;
+const int maxPersistedFindings = 1000;
 
+var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Database")
     ?? throw new InvalidOperationException("ConnectionStrings:Database must be configured.");
+var analyzerBaseUrl = builder.Configuration["Analyzer:BaseUrl"] ?? "http://analyzer:8000/";
+var analyzerToken = builder.Configuration["Analyzer:SharedToken"]
+    ?? throw new InvalidOperationException("Analyzer:SharedToken must be configured.");
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddIdentityApiEndpoints<AppUser>(options =>
@@ -24,6 +31,12 @@ builder.Services.AddIdentityApiEndpoints<AppUser>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 }).AddEntityFrameworkStores<AppDbContext>();
 
+builder.Services.AddHttpClient("analyzer", client =>
+{
+    client.BaseAddress = new Uri(analyzerBaseUrl, UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(130);
+    client.DefaultRequestHeaders.Add("X-Internal-Analyzer-Key", analyzerToken);
+});
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -33,7 +46,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddFixedWindowLimiter("api", limiter =>
     {
-        limiter.PermitLimit = 60;
+        limiter.PermitLimit = 10;
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
         limiter.AutoReplenishment = true;
@@ -42,7 +55,6 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Set KnownProxies/KnownNetworks for the actual production ingress.
 });
 
 var app = builder.Build();
@@ -67,7 +79,7 @@ app.MapGet("/api/v1", () => Results.Ok(new
 {
     service = "AI Security Code Reviewer API",
     version = "v1",
-    status = "identity-and-project-persistence"
+    status = "authenticated-persistent-scanning"
 })).RequireRateLimiting("api");
 
 app.MapGroup("/api/v1/auth")
@@ -112,7 +124,6 @@ projects.MapPost("/", async (CreateProjectRequest request, ClaimsPrincipal princ
 
     db.Projects.Add(project);
     await db.SaveChangesAsync(cancellationToken);
-
     return Results.Created($"/api/v1/projects/{project.Id}",
         new ProjectResponse(project.Id, project.Name, project.CreatedAtUtc));
 });
@@ -130,12 +141,212 @@ projects.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal, AppDbCo
     return project is null ? Results.NotFound() : Results.Ok(project);
 });
 
+projects.MapPost("/{projectId:guid}/scans", async (
+    Guid projectId,
+    HttpRequest request,
+    ClaimsPrincipal principal,
+    AppDbContext db,
+    IHttpClientFactory clients,
+    CancellationToken cancellationToken) =>
+{
+    var ownerId = GetUserId(principal);
+    if (ownerId is null) return Results.Unauthorized();
+
+    var ownsProject = await db.Projects.AnyAsync(
+        project => project.Id == projectId && project.OwnerId == ownerId,
+        cancellationToken);
+    if (!ownsProject) return Results.NotFound();
+
+    if (request.ContentType is null ||
+        !request.ContentType.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase))
+        return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+    if (request.ContentLength is > maxUploadBytes)
+        return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+
+    await using var archive = new MemoryStream();
+    var buffer = new byte[64 * 1024];
+    var total = 0;
+    while (true)
+    {
+        var read = await request.Body.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+        if (read == 0) break;
+        total += read;
+        if (total > maxUploadBytes)
+            return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        await archive.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+    }
+    if (total == 0) return Results.BadRequest(new { error = "The ZIP upload is empty." });
+
+    var scan = new Scan
+    {
+        Id = Guid.NewGuid(),
+        ProjectId = projectId,
+        Status = "running",
+        Engine = "semgrep",
+        CreatedAtUtc = DateTimeOffset.UtcNow,
+        FindingCount = 0
+    };
+    db.Scans.Add(scan);
+    await db.SaveChangesAsync(cancellationToken);
+
+    try
+    {
+        archive.Position = 0;
+        using var multipart = new MultipartFormDataContent();
+        using var fileContent = new StreamContent(archive);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+        multipart.Add(fileContent, "file", "source.zip");
+
+        var analyzer = clients.CreateClient("analyzer");
+        using var analyzerResponse = await analyzer.PostAsync("api/v1/scans", multipart, cancellationToken);
+
+        if (analyzerResponse.StatusCode == System.Net.HttpStatusCode.BadRequest ||
+            analyzerResponse.StatusCode == System.Net.HttpStatusCode.UnsupportedMediaType)
+        {
+            scan.Status = "failed";
+            scan.FailureCode = "invalid_archive";
+            scan.CompletedAtUtc = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.BadRequest(new { scanId = scan.Id, error = "The uploaded archive was rejected by secure intake validation." });
+        }
+
+        if (!analyzerResponse.IsSuccessStatusCode)
+        {
+            scan.Status = "failed";
+            scan.FailureCode = "analyzer_unavailable";
+            scan.CompletedAtUtc = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.Problem("Static analysis did not complete. No findings were recorded as successful.", statusCode: 502);
+        }
+
+        var analyzerResult = await analyzerResponse.Content.ReadFromJsonAsync<AnalyzerScanResponse>(
+            new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken);
+        if (analyzerResult is null || analyzerResult.Findings is null)
+            throw new JsonException("Analyzer response was empty.");
+
+        var findings = analyzerResult.Findings.Take(maxPersistedFindings).Select(item => new Finding
+        {
+            Id = Guid.NewGuid(),
+            ScanId = scan.Id,
+            RuleId = Limit(item.RuleId, 200),
+            FilePath = Limit(item.Path, 500),
+            StartLine = Math.Max(1, item.StartLine),
+            EndLine = Math.Max(Math.Max(1, item.StartLine), item.EndLine),
+            Severity = Limit(item.Severity.ToUpperInvariant(), 20),
+            Message = Limit(item.Message, 2000),
+            Source = "semgrep"
+        }).ToList();
+
+        db.Findings.AddRange(findings);
+        scan.Status = "completed";
+        scan.FindingCount = findings.Count;
+        scan.CompletedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Results.Created(
+            $"/api/v1/projects/{projectId}/scans/{scan.Id}",
+            new ScanResponse(scan.Id, scan.ProjectId, scan.Status, scan.Engine,
+                scan.CreatedAtUtc, scan.CompletedAtUtc, scan.FindingCount));
+    }
+    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        scan.Status = "failed";
+        scan.FailureCode = "analyzer_timeout";
+        scan.CompletedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(CancellationToken.None);
+        return Results.Problem("Static analysis timed out. No findings were recorded as successful.", statusCode: 504);
+    }
+    catch (HttpRequestException)
+    {
+        scan.Status = "failed";
+        scan.FailureCode = "analyzer_connection_failed";
+        scan.CompletedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(CancellationToken.None);
+        return Results.Problem("Static analysis service is unavailable.", statusCode: 503);
+    }
+    catch (JsonException)
+    {
+        scan.Status = "failed";
+        scan.FailureCode = "invalid_analyzer_response";
+        scan.CompletedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(CancellationToken.None);
+        return Results.Problem("Static analysis returned an invalid response.", statusCode: 502);
+    }
+});
+
+projects.MapGet("/{projectId:guid}/scans", async (
+    Guid projectId, ClaimsPrincipal principal, AppDbContext db, CancellationToken cancellationToken) =>
+{
+    var ownerId = GetUserId(principal);
+    if (ownerId is null) return Results.Unauthorized();
+
+    var items = await db.Scans.AsNoTracking()
+        .Where(scan => scan.ProjectId == projectId && scan.Project!.OwnerId == ownerId)
+        .OrderByDescending(scan => scan.CreatedAtUtc)
+        .Select(scan => new ScanResponse(scan.Id, scan.ProjectId, scan.Status, scan.Engine,
+            scan.CreatedAtUtc, scan.CompletedAtUtc, scan.FindingCount))
+        .ToListAsync(cancellationToken);
+
+    return Results.Ok(items);
+});
+
+projects.MapGet("/{projectId:guid}/scans/{scanId:guid}", async (
+    Guid projectId, Guid scanId, ClaimsPrincipal principal, AppDbContext db, CancellationToken cancellationToken) =>
+{
+    var ownerId = GetUserId(principal);
+    if (ownerId is null) return Results.Unauthorized();
+
+    var scan = await db.Scans.AsNoTracking()
+        .Where(item => item.Id == scanId && item.ProjectId == projectId && item.Project!.OwnerId == ownerId)
+        .Select(item => new ScanResponse(item.Id, item.ProjectId, item.Status, item.Engine,
+            item.CreatedAtUtc, item.CompletedAtUtc, item.FindingCount))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    return scan is null ? Results.NotFound() : Results.Ok(scan);
+});
+
+projects.MapGet("/{projectId:guid}/scans/{scanId:guid}/findings", async (
+    Guid projectId, Guid scanId, ClaimsPrincipal principal, AppDbContext db, CancellationToken cancellationToken) =>
+{
+    var ownerId = GetUserId(principal);
+    if (ownerId is null) return Results.Unauthorized();
+
+    var scanExists = await db.Scans.AnyAsync(
+        item => item.Id == scanId && item.ProjectId == projectId && item.Project!.OwnerId == ownerId,
+        cancellationToken);
+    if (!scanExists) return Results.NotFound();
+
+    var findings = await db.Findings.AsNoTracking()
+        .Where(finding => finding.ScanId == scanId)
+        .OrderBy(finding => finding.FilePath)
+        .ThenBy(finding => finding.StartLine)
+        .Select(finding => new FindingResponse(finding.Id, finding.RuleId, finding.FilePath,
+            finding.StartLine, finding.EndLine, finding.Severity, finding.Message, finding.Source))
+        .ToListAsync(cancellationToken);
+
+    return Results.Ok(findings);
+});
+
 app.Run();
 
 static string? GetUserId(ClaimsPrincipal principal) =>
     principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue("sub");
 
+static string Limit(string? value, int maxLength)
+{
+    var normalized = string.IsNullOrWhiteSpace(value) ? "unspecified" : value.Trim();
+    return normalized.Length <= maxLength ? normalized : normalized[..maxLength];
+}
+
 public sealed record CreateProjectRequest(string Name);
 public sealed record ProjectResponse(Guid Id, string Name, DateTimeOffset CreatedAtUtc);
+public sealed record ScanResponse(Guid Id, Guid ProjectId, string Status, string Engine,
+    DateTimeOffset CreatedAtUtc, DateTimeOffset? CompletedAtUtc, int FindingCount);
+public sealed record FindingResponse(Guid Id, string RuleId, string FilePath, int StartLine,
+    int EndLine, string Severity, string Message, string Source);
+public sealed record AnalyzerScanResponse(string ScanId, string Status, string Engine,
+    int FindingCount, List<AnalyzerFinding> Findings);
+public sealed record AnalyzerFinding(string RuleId, string Path, int StartLine, int EndLine,
+    string Severity, string Message, string Source);
 
 public partial class Program { }
