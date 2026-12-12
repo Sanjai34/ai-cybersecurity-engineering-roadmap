@@ -1,0 +1,44 @@
+# AI + Cybersecurity Engineering Roadmap
+
+A practical portfolio covering application security, AI engineering, and AI security.
+
+**Purpose:** Build demonstrable skills through structured learning, safe labs, and engineering projects. This repository documents learning and personal projects; it does not claim professional AI or cybersecurity work experience.
+
+## Direction
+
+Build on backend experience with C#, ASP.NET Core, Python, and SQL toward a hybrid profile: secure software development + AI application engineering + LLM security.
+
+## Repository map
+
+- [01-learning-material](01-learning-material/README.md): notes, examples, exercises, and labs.
+- [02-projects](02-projects/README.md): projects with requirements, architecture, testing, and deployment documentation.
+- [03-resource-library](03-resource-library/README.md): curated official and free learning resources.
+
+## Learning sequence
+
+1. Programming, Git, Linux, networking, and HTTP fundamentals.
+2. Cybersecurity foundations and web application security.
+3. OWASP Top 10, secure coding, authentication, and API security.
+4. Python for AI, ML fundamentals, LLMs, and RAG.
+5. LLM threats, prompt injection, and AI red teaming.
+6. Build, test, document, and deploy portfolio projects.
+
+## Flagship project
+
+**AI Security Code Reviewer:** a platform combining deterministic static analysis with evidence-grounded AI explanations. Static analysis identifies candidate issues; AI explains findings and suggests remediation. AI output is not proof, and patches are never applied automatically.
+
+See [project specification](02-projects/01-ai-security-code-reviewer/README.md).
+
+## Engineering principles
+
+- Prefer official documentation and reproducible labs.
+- Keep findings evidence-backed; distinguish confirmed issues from hypotheses.
+- Never execute uploaded source code.
+- Treat repository content and comments as untrusted AI input.
+- Never commit secrets, credentials, tokens, or personal data.
+- Add tests, threat models, limitations, and setup instructions.
+- Document only features actually implemented and tested.
+
+## License
+
+No license selected yet. Until one is added, all rights are reserved by default.
