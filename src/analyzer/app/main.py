@@ -2,19 +2,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import secrets
 import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
 from app.archive_safety import MAX_ARCHIVE_BYTES, UnsafeArchiveError, extract_source_archive
 from app.scanner import ScannerExecutionError, ScannerUnavailableError, run_semgrep
 
 logger = logging.getLogger(__name__)
-app = FastAPI(title="AI Security Code Reviewer Analyzer", version="0.2.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="AI Security Code Reviewer Analyzer", version="0.3.0", docs_url=None, redoc_url=None)
 
 
 class HealthResponse(BaseModel):
@@ -45,8 +47,19 @@ async def root() -> dict[str, str]:
     return {"service": "analyzer", "version": "v1", "status": "scaffold"}
 
 
+async def require_internal_token(x_internal_analyzer_key: str | None = Header(default=None)) -> None:
+    expected = os.getenv("ANALYZER_SHARED_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Analyzer service authentication is not configured.")
+    if not x_internal_analyzer_key or not secrets.compare_digest(x_internal_analyzer_key, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized analyzer caller.")
+
+
 @app.post("/api/v1/scans", status_code=status.HTTP_200_OK, tags=["scans"])
-async def scan_source_archive(file: UploadFile = File(...)) -> dict[str, Any]:
+async def scan_source_archive(
+    file: UploadFile = File(...),
+    _authorized: None = Depends(require_internal_token),
+) -> dict[str, Any]:
     if not file.filename or Path(file.filename).suffix.lower() != ".zip":
         raise HTTPException(status_code=415, detail="Upload a ZIP archive.")
 
