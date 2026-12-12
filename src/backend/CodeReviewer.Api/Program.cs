@@ -328,6 +328,66 @@ projects.MapGet("/{projectId:guid}/scans/{scanId:guid}/findings", async (
     return Results.Ok(findings);
 });
 
+
+projects.MapPost("/{projectId:guid}/findings/{findingId:guid}/analyze", async (
+    Guid projectId, Guid findingId, ClaimsPrincipal principal, AppDbContext db,
+    IHttpClientFactory clients, IConfiguration configuration, CancellationToken cancellationToken) =>
+{
+    var ownerId = GetUserId(principal);
+    if (ownerId is null) return Results.Unauthorized();
+    var finding = await db.Findings.AsNoTracking()
+        .Where(item => item.Id == findingId && item.Scan!.ProjectId == projectId && item.Scan.Project!.OwnerId == ownerId)
+        .Select(item => new { item.Id, item.RuleId, item.FilePath, item.StartLine, item.EndLine, item.Severity, item.Message, item.Source })
+        .SingleOrDefaultAsync(cancellationToken);
+    if (finding is null) return Results.NotFound();
+
+    var existing = await db.FindingAnalyses.AsNoTracking()
+        .Where(item => item.FindingId == findingId)
+        .OrderByDescending(item => item.CreatedAtUtc)
+        .Select(item => new FindingAnalysisResponse(item.Id, item.FindingId, item.Provider, item.Model,
+            item.Summary, item.Risk, item.Explanation, item.Remediation, item.Limitations, item.CreatedAtUtc))
+        .FirstOrDefaultAsync(cancellationToken);
+    if (existing is not null) return Results.Ok(existing);
+    if (!configuration.GetValue<bool>("AI:Enabled"))
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+    try
+    {
+        var analyzer = clients.CreateClient("analyzer");
+        using var response = await analyzer.PostAsJsonAsync("api/v1/analyze-finding", new
+        {
+            rule_id = finding.RuleId, file_path = finding.FilePath, start_line = finding.StartLine,
+            end_line = finding.EndLine, severity = finding.Severity, message = finding.Message, source = finding.Source
+        }, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return Results.Problem("AI analysis is unavailable; the original scanner finding remains unchanged.", statusCode: 502);
+        var result = await response.Content.ReadFromJsonAsync<AnalyzerFindingAnalysis>(
+            new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken);
+        if (result is null) return Results.Problem("AI analysis returned an invalid response.", statusCode: 502);
+        var analysis = new FindingAnalysis
+        {
+            Id = Guid.NewGuid(), FindingId = findingId, Provider = Limit(result.Provider, 80),
+            Model = Limit(result.Model, 120), Summary = Limit(result.Summary, 1000),
+            Risk = Limit(result.Risk, 30), Explanation = Limit(result.Explanation, 4000),
+            Remediation = Limit(result.Remediation, 4000), Limitations = Limit(result.Limitations, 2000),
+            CreatedAtUtc = DateTimeOffset.UtcNow
+        };
+        db.FindingAnalyses.Add(analysis);
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new FindingAnalysisResponse(analysis.Id, analysis.FindingId, analysis.Provider,
+            analysis.Model, analysis.Summary, analysis.Risk, analysis.Explanation, analysis.Remediation,
+            analysis.Limitations, analysis.CreatedAtUtc));
+    }
+    catch (HttpRequestException)
+    {
+        return Results.Problem("AI analysis service is unavailable.", statusCode: 503);
+    }
+    catch (JsonException)
+    {
+        return Results.Problem("AI analysis response could not be validated.", statusCode: 502);
+    }
+});
+
 app.Run();
 
 static string? GetUserId(ClaimsPrincipal principal) =>
@@ -349,5 +409,9 @@ public sealed record AnalyzerScanResponse(string ScanId, string Status, string E
     int FindingCount, List<AnalyzerFinding> Findings);
 public sealed record AnalyzerFinding(string RuleId, string Path, int StartLine, int EndLine,
     string Severity, string Message, string Source);
+public sealed record AnalyzerFindingAnalysis(string Provider, string Model, string Summary, string Risk,
+    string Explanation, string Remediation, string Limitations);
+public sealed record FindingAnalysisResponse(Guid Id, Guid FindingId, string Provider, string Model,
+    string Summary, string Risk, string Explanation, string Remediation, string Limitations, DateTimeOffset CreatedAtUtc);
 
 public partial class Program { }
