@@ -40,4 +40,4 @@ app.MapHealthChecks("/health/ready");
 app.MapGet("/api/v1", () => Results.Ok(new { service = "AI Security Code Reviewer API", version = "v1", status = "scaffold" })).RequireRateLimiting("api");
 app.Run();
 
-public partial class Program;
+public partial class Program { }
