@@ -25,15 +25,23 @@ Build on backend experience with C#, ASP.NET Core, Python, and SQL toward a hybr
 
 ## Implementation status
 
-Implemented so far: ASP.NET Core Identity authentication, owner-scoped projects, PostgreSQL persistence models, secure ZIP intake, Semgrep scanning, persisted scan findings, optional AI finding explanations, and a browser dashboard for project/scan/finding workflows. GitHub Actions validates the Python analyzer, .NET build, and dashboard JavaScript. This remains an engineering prototype, not a production deployment: generated EF migrations, dedicated scanner sandboxing, integration and browser tests, full observability, production TLS, retention controls, and independent security validation are still outstanding.
+Implemented: ASP.NET Core Identity authentication, owner-scoped projects, PostgreSQL persistence models, secure ZIP intake, Semgrep scanning, persisted scan findings, optional AI finding explanations, browser dashboard, analyzer unit tests, and automated CodeQL workflow configuration.
+
+This remains an engineering prototype, not a production deployment. EF migrations, dedicated scanner sandboxing, .NET integration and browser end-to-end tests, background scan processing/recovery, full observability, production TLS, retention controls, and independent security validation remain outstanding. CI and CodeQL must be inspected for actual results; workflow files alone do not prove that checks passed.
 
 - [Foundation architecture and local run instructions](docs/architecture/phase-1-foundation.md)
 - [API source](src/backend/CodeReviewer.Api/)
 - [Analyzer source and tests](src/analyzer/)
+- [Phase 7 validation and security checklist](docs/security/phase-7-validation.md)
+- [CodeQL workflow](.github/workflows/codeql.yml)
 
 ## Phase 6 — Security dashboard
 
 A browser-based dashboard for project management, ZIP scanning, scan history, severity summaries, findings, and optional AI explanations. See [dashboard setup](src/dashboard/README.md). With database migrations applied and the Compose environment configured, start the stack using `docker compose up --build -d` and open `http://localhost:3000`.
+
+## Phase 7 — Automated testing and security validation
+
+Added focused scanner tests covering result normalization and fail-closed behavior, plus CodeQL workflow configuration for C#, Python, and JavaScript. Follow the [Phase 7 validation checklist](docs/security/phase-7-validation.md) to run local checks and complete the still-pending manual/integration validation. Do not mark Phase 7 production-complete until its exit criteria are met.
 
 ## Flagship project
 
