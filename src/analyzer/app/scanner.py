@@ -77,4 +77,4 @@ def run_semgrep(workspace: Path) -> list[dict[str, Any]]:
             "message": str(extra.get("message", "Static analysis finding"))[:2000],
             "source": "semgrep",
         })
-    return normalized
+    return normalized[:1000]
