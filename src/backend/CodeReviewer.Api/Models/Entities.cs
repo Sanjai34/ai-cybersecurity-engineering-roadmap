@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 
 namespace CodeReviewer.Api.Models;
 
-public sealed class AppUser : IdentityUser;
+public sealed class AppUser : IdentityUser
+{
+}
 
 public sealed class Project
 {
