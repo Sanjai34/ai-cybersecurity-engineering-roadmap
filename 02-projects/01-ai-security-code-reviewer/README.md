@@ -112,3 +112,8 @@ Avoid retaining raw secrets or unnecessary source files.
 ## Implementation log
 
 Update this section with completed work, commits, tests, and known issues. Do not mark planned milestones complete prematurely.
+
+
+## Phase 5 — AI finding analysis
+
+Optional AI explanations for persisted Semgrep findings are documented in [Phase 5 architecture](../../../docs/architecture/phase-5-ai-finding-analysis.md). AI is disabled by default; it receives finding metadata only, and never changes scanner findings or applies patches.
