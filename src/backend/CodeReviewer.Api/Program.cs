@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using CodeReviewer.Api.Data;
@@ -158,7 +159,7 @@ projects.MapPost("/{projectId:guid}/scans", async (
     if (!ownsProject) return Results.NotFound();
 
     if (request.ContentType is null ||
-        !request.ContentType.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase))
+        !request.ContentType.Split(';')[0].Trim().Equals("application/zip", StringComparison.OrdinalIgnoreCase))
         return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
     if (request.ContentLength is > maxUploadBytes)
         return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
