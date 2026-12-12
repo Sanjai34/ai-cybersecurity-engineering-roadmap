@@ -32,3 +32,12 @@ jobs:
         run: python -m pytest -q
       - name: Compile
         run: python -m compileall -q src/analyzer/app
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate dashboard JavaScript
+        run: node --check src/dashboard/app.js
