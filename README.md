@@ -25,7 +25,7 @@ Build on backend experience with C#, ASP.NET Core, Python, and SQL toward a hybr
 
 ## Implementation status
 
-Implemented so far: ASP.NET Core API scaffold, Python analyzer, bounded ZIP intake, safe path validation, local Semgrep rules and scanner adapter, normalized findings, analyzer tests, constrained Compose services, and GitHub Actions checks. This is an engineering prototype, not a production deployment. Authentication, persistence, a dedicated scanner sandbox, full observability, dependency pinning, and independent security validation remain required.
+Implemented so far: ASP.NET Core Identity authentication, owner-scoped projects, PostgreSQL persistence models, secure ZIP intake, Semgrep scanning, persisted scan findings, optional AI finding explanations, and a browser dashboard for project/scan/finding workflows. GitHub Actions validates the Python analyzer, .NET build, and dashboard JavaScript. This remains an engineering prototype, not a production deployment: generated EF migrations, dedicated scanner sandboxing, integration and browser tests, full observability, production TLS, retention controls, and independent security validation are still outstanding.
 
 - [Foundation architecture and local run instructions](docs/architecture/phase-1-foundation.md)
 - [API source](src/backend/CodeReviewer.Api/)
