@@ -53,7 +53,7 @@ Start or rebuild the stack:
 docker compose -f compose.yaml -f compose.debug.yaml up --build -d
 ```
 
-The analyzer is not published to the host. Only the .NET API is public on port 8080; PostgreSQL is bound to loopback port 5433 for local migration tooling.
+The base Compose file does not publish the analyzer. The debug override used in this local guide publishes it only on 127.0.0.1:8001 for manual testing; do not use that override in deployment. Only the .NET API is intended to be publicly reachable. PostgreSQL is bound to loopback port 5433 for local migration tooling; remove that port mapping in deployment.
 
 ## API routes
 
