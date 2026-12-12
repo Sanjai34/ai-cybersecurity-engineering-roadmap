@@ -28,11 +28,12 @@
 
    ```powershell
    dotnet tool install --global dotnet-ef --version 10.0.0
+   $env:ConnectionStrings__Database = "Host=localhost;Port=5433;Database=codereviewer;Username=codereviewer;Password=YOUR_LOCAL_PASSWORD"
    dotnet ef migrations add InitialIdentityAndProjects
    dotnet ef database update
    ```
 
-   The connection string must be available to the command. For a local SDK run, set it to your local PostgreSQL endpoint or run EF commands in a one-off API container with the same Compose environment. The migration files must be committed.
+   Run those commands from `src/backend/CodeReviewer.Api`. Replace `YOUR_LOCAL_PASSWORD` with the value in `.env`. The database port is bound to loopback only. Commit the generated `Migrations/` files so deployments can apply the same schema.
 
 4. Register an account and receive an Identity bearer token:
 
