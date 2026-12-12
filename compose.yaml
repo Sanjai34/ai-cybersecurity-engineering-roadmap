@@ -11,12 +11,17 @@ services:
         condition: service_healthy
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=64m,noexec,nosuid,nodev
+    mem_limit: 512m
+    cpus: 0.50
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     restart: unless-stopped
+    networks:
+      - internal
 
   analyzer:
     build:
@@ -25,11 +30,18 @@ services:
       - "8000"
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=256m,noexec,nosuid,nodev
+    mem_limit: 1g
+    cpus: 1.00
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     restart: unless-stopped
+    networks:
+      - internal
 
-# PostgreSQL is introduced with migrations and secret-backed credentials in Phase 2.
+networks:
+  internal:
+    internal: true
