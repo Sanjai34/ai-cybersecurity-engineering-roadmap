@@ -4,14 +4,45 @@ services:
       context: ./src/backend/CodeReviewer.Api
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Database: Host=database;Port=5432;Database=codereviewer;Username=codereviewer;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "8080:8080"
     depends_on:
+      database:
+        condition: service_healthy
       analyzer:
         condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp:size=64m,noexec,nosuid,nodev
+    mem_limit: 512m
+    cpus: 0.50
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    networks:
+      - internal
+
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: codereviewer
+      POSTGRES_USER: codereviewer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codereviewer -d codereviewer"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+      - /var/run/postgresql:size=16m
     mem_limit: 512m
     cpus: 0.50
     pids_limit: 128
@@ -41,6 +72,9 @@ services:
     restart: unless-stopped
     networks:
       - internal
+
+volumes:
+  postgres_data:
 
 networks:
   internal:
