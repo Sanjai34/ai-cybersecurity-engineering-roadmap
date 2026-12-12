@@ -121,8 +121,8 @@ class FindingAnalysisOutput(BaseModel):
 
 
 _SECRET_PATTERNS = [
-    re.compile(r"(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*[^\\s,;]+"),
-    re.compile(r"(?i)bearer\\s+[a-z0-9._~+/-]+=*"),
+    re.compile(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"(?i)bearer\s+[a-z0-9._~+/-]+=*"),
     re.compile(r"(?i)(AKIA[0-9A-Z]{16})"),
 ]
 
