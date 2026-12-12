@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from app import main
 
 client = TestClient(main.app)
@@ -26,6 +27,6 @@ def test_ai_response_schema_rejects_unknown_risk():
     payload = {"provider":"openai-compatible","model":"test","summary":"Summary","risk":"guaranteed-safe","explanation":"Evidence-based explanation","remediation":"Review the call site","limitations":"No source code was inspected"}
     try:
         main.FindingAnalysisOutput.model_validate(payload)
-        raise AssertionError("Invalid risk value should be rejected")
-    except Exception as exc:
+        assert False, "Invalid risk value should be rejected"
+    except ValidationError as exc:
         assert "risk" in str(exc)
