@@ -7,6 +7,7 @@ services:
       ConnectionStrings__Database: Host=database;Port=5432;Database=codereviewer;Username=codereviewer;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       Analyzer__BaseUrl: http://analyzer:8000/
       Analyzer__SharedToken: ${ANALYZER_SHARED_TOKEN:?Set ANALYZER_SHARED_TOKEN in .env}
+      AI__Enabled: ${AI_ENABLED:-false}
     ports:
       - "8080:8080"
     depends_on:
@@ -63,6 +64,10 @@ services:
       context: ./src/analyzer
     environment:
       ANALYZER_SHARED_TOKEN: ${ANALYZER_SHARED_TOKEN:?Set ANALYZER_SHARED_TOKEN in .env}
+      AI_PROVIDER: ${AI_PROVIDER:-disabled}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
     expose:
       - "8000"
     read_only: true
