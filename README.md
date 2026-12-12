@@ -25,7 +25,7 @@ Build on backend experience with C#, ASP.NET Core, Python, and SQL toward a hybr
 
 ## Implementation status
 
-The initial foundation scaffold is committed: ASP.NET Core API, Python analyzer service, non-root container images, hardened local Compose settings, health endpoints, and GitHub Actions build/test checks. This is an early implementation milestone, not a production deployment. Authentication, persistence, safe upload handling, scanner isolation, observability, and security validation remain required.
+Implemented so far: ASP.NET Core API scaffold, Python analyzer, bounded ZIP intake, safe path validation, local Semgrep rules and scanner adapter, normalized findings, analyzer tests, constrained Compose services, and GitHub Actions checks. This is an engineering prototype, not a production deployment. Authentication, persistence, a dedicated scanner sandbox, full observability, dependency pinning, and independent security validation remain required.
 
 - [Foundation architecture and local run instructions](docs/architecture/phase-1-foundation.md)
 - [API source](src/backend/CodeReviewer.Api/)
