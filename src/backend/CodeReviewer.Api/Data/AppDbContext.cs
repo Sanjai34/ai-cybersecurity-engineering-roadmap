@@ -10,6 +10,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Scan> Scans => Set<Scan>();
     public DbSet<Finding> Findings => Set<Finding>();
+    public DbSet<FindingAnalysis> FindingAnalyses => Set<FindingAnalysis>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -53,6 +54,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany(scan => scan.Findings)
                 .HasForeignKey(finding => finding.ScanId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<FindingAnalysis>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Provider).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Model).HasMaxLength(120).IsRequired();
+            entity.Property(item => item.Summary).HasMaxLength(1000).IsRequired();
+            entity.Property(item => item.Risk).HasMaxLength(30).IsRequired();
+            entity.Property(item => item.Explanation).HasMaxLength(4000).IsRequired();
+            entity.Property(item => item.Remediation).HasMaxLength(4000).IsRequired();
+            entity.Property(item => item.Limitations).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(item => new { item.FindingId, item.CreatedAtUtc });
+            entity.HasOne(item => item.Finding).WithMany()
+                .HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
