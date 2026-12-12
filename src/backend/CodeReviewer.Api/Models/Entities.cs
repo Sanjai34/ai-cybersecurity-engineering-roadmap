@@ -42,3 +42,18 @@ public sealed class Finding
     public required string Source { get; set; }
     public Scan? Scan { get; set; }
 }
+
+public sealed class FindingAnalysis
+{
+    public Guid Id { get; set; }
+    public Guid FindingId { get; set; }
+    public required string Provider { get; set; }
+    public required string Model { get; set; }
+    public required string Summary { get; set; }
+    public required string Risk { get; set; }
+    public required string Explanation { get; set; }
+    public required string Remediation { get; set; }
+    public required string Limitations { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public Finding? Finding { get; set; }
+}
