@@ -23,6 +23,14 @@ Build on backend experience with C#, ASP.NET Core, Python, and SQL toward a hybr
 5. LLM threats, prompt injection, and AI red teaming.
 6. Build, test, document, and deploy portfolio projects.
 
+## Implementation status
+
+The initial foundation scaffold is committed: ASP.NET Core API, Python analyzer service, non-root container images, hardened local Compose settings, health endpoints, and GitHub Actions build/test checks. This is an early implementation milestone, not a production deployment. Authentication, persistence, safe upload handling, scanner isolation, observability, and security validation remain required.
+
+- [Foundation architecture and local run instructions](docs/architecture/phase-1-foundation.md)
+- [API source](src/backend/CodeReviewer.Api/)
+- [Analyzer source and tests](src/analyzer/)
+
 ## Flagship project
 
 **AI Security Code Reviewer:** a platform combining deterministic static analysis with evidence-grounded AI explanations. Static analysis identifies candidate issues; AI explains findings and suggests remediation. AI output is not proof, and patches are never applied automatically.
